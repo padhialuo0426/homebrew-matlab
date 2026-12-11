@@ -1,9 +1,9 @@
 class MatlabMcpServer < Formula
   desc "Official MathWorks MCP server for MATLAB"
   homepage "https://github.com/matlab/matlab-mcp-server"
-  url "https://github.com/matlab/matlab-mcp-server/releases/download/v0.16.2/matlab-mcp-server-macos-arm64"
-  version "0.16.2"
-  sha256 "0126382f9ef38e8eae71694c6916919538b3bc402088d8f02ca952f338eebed6"
+  url "https://github.com/matlab/matlab-mcp-server/releases/download/v0.17.0/matlab-mcp-server-macos-arm64"
+  version "0.17.0"
+  sha256 "e7c57baf58f2371137cc6ab88a2c0a5ce4f44ab159ad298345bfce73a2210b20"
 
   depends_on :macos
   depends_on arch: :arm64
