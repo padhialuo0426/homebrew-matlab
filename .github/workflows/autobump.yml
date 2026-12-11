@@ -9,6 +9,10 @@ on:
         description: Also verify the binary when the formula is already up to date
         type: boolean
         default: true
+      queue_retry:
+        description: This run is already a retry after a runner queue failure
+        type: boolean
+        default: false
 
 permissions: {}
 
@@ -63,6 +67,36 @@ jobs:
           version_output="$("$bin" --version)"
           [[ "$version_output" == "github.com/matlab/matlab-mcp-server v$VERSION" ]]
           printf 'Verified MathWorks signature and executable version: %s\n' "$version_output"
+
+  retry:
+    needs: verify
+    if: >-
+      ${{ !cancelled() && needs.verify.result == 'cancelled' && !inputs.queue_retry &&
+          github.repository == 'padhialuo0426/homebrew-matlab' && github.ref == 'refs/heads/main' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: write
+      checks: read
+    steps:
+      - name: Retry if GitHub could not assign a macOS runner
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERIFY_CURRENT: ${{ github.event_name == 'workflow_dispatch' && inputs.verify_current }}
+        run: |
+          set -euo pipefail
+          repo="repos/$GITHUB_REPOSITORY"
+          job_id="$(gh api "$repo/actions/runs/$GITHUB_RUN_ID/attempts/$GITHUB_RUN_ATTEMPT/jobs" \
+            --jq '.jobs[] | select(.name == "verify" and .conclusion == "cancelled" and (.runner_name // "") == "" and (.steps | length) == 0) | .id')"
+          [[ "$job_id" =~ ^[0-9]+$ ]] || exit 0
+
+          runner_unavailable="$(gh api "$repo/check-runs/$job_id/annotations" \
+            --jq 'any(.[]; .annotation_level == "failure" and (.message | startswith("The job was not acquired by Runner of type hosted")))')"
+          [[ "$runner_unavailable" == true ]] || exit 0
+
+          gh workflow run autobump.yml --repo "$GITHUB_REPOSITORY" --ref main \
+            -f verify_current="$VERIFY_CURRENT" -f queue_retry=true
 
   publish:
     needs: [check, verify]
